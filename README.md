@@ -29,6 +29,34 @@ talk, and a few quick questions at the end.
 See a full example: [examples/docker.html](examples/docker.html) (download it and open
 it in your browser).
 
+## The study method behind it
+
+Every kuppi page is built on the **Cornell note-taking method**, created by Walter Pauk at
+Cornell University in the 1950s and described in his book *How to Study in College*. A
+Cornell page has three parts, and a kuppi page follows the same shape:
+
+| Cornell page | kuppi page |
+| --- | --- |
+| **Notes**: the main content | The explanation, with diagrams |
+| **Cues**: questions to test yourself with | Quiz mode: questions that cover every section, answers hidden |
+| **Summary**: the whole page in a few sentences | The Summary box at the end |
+
+Why this helps you actually remember, not just read:
+
+- **Active recall.** Trying to answer from memory before you look is one of the most
+  reliable ways to make something stick, much better than reading it again (the
+  "testing effect", Roediger and Karpicke, 2006). That is why every answer starts hidden.
+- **Summarising.** A short summary ties the ideas together, so you keep the big picture,
+  not only loose facts.
+- **Words and pictures together.** A diagram next to the text gives you a second way to
+  recall the same idea.
+- **Your own language.** Reading a hard topic in the Sinhala you think and speak in, with
+  the technical words still in English, takes away one layer of difficulty, so your
+  effort goes into the idea itself.
+
+Tip: open the page again a few days later and do only the quiz. Coming back after a gap
+(spaced repetition) is what turns "I read it" into "I know it".
+
 ## Install
 
 With the [skills](https://github.com/vercel-labs/skills) CLI (works with Claude Code,
