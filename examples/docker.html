@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<title>What is Docker (kuppi example)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0f1115; color: #e6e6e6; font-family: "Noto Sans Sinhala", "Sinhala Sangam MN", "Nirmala UI", "Iskoola Pota", system-ui, sans-serif; line-height: 1.8; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { color: #fff; font-size: 1.9rem; line-height: 1.4; text-wrap: balance; }
+  h2 { color: #6cb6ff; margin-top: 2.5rem; border-bottom: 1px solid #2a2f3a; padding-bottom: .3rem; text-wrap: balance; }
+  h3 { color: #c9d1d9; }
+  code, pre { font-family: "JetBrains Mono", "Noto Sans Mono", "DejaVu Sans Mono", ui-monospace, monospace; }
+  code { background: #1b1f27; color: #ffb86c; padding: .1rem .35rem; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere; }
+  pre { background: #161a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: #a5d6a7; overflow-wrap: normal; }
+  .box { background: #161a21; border-left: 4px solid #6cb6ff; padding: .8rem 1.1rem; border-radius: 6px; margin: 1.2rem 0; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #2a2f3a; padding: .5rem .7rem; text-align: left; vertical-align: top; }
+  th { background: #1b1f27; color: #fff; }
+  a { color: #6cb6ff; }
+  /* Diagrams: layout = boxes in a grid, flow = numbered steps with arrows. */
+  .layout { display: grid; gap: .6rem; margin: 1.4rem 0; }
+  .layout.cols-1 { grid-template-columns: 1fr; }
+  .layout.cols-2 { grid-template-columns: 1fr 1fr; }
+  .layout.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .layout.cols-1-2 { grid-template-columns: 1fr 2fr; }
+  .layout.cols-2-1 { grid-template-columns: 2fr 1fr; }
+  .area { background: #161a21; border: 2px solid #2a2f3a; border-radius: 10px; padding: .7rem .9rem; min-width: 0; font-size: .95rem; line-height: 1.6; }
+  .area.wide { grid-column: 1 / -1; }
+  .area > :first-child { margin-top: 0; }
+  .area > :last-child { margin-bottom: 0; }
+  .area h3 { margin: 0 0 .35rem; font-size: 1rem; color: #fff; }
+  .area p { margin: .3rem 0; }
+  .area ul { margin: .3rem 0; padding-left: 1.1rem; }
+  .c1 { border-color: #6cb6ff; } .c1 h3 { color: #6cb6ff; }
+  .c2 { border-color: #ffb86c; } .c2 h3 { color: #ffb86c; }
+  .c3 { border-color: #7ee2a8; } .c3 h3 { color: #7ee2a8; }
+  .c4 { border-color: #f39bd1; } .c4 h3 { color: #f39bd1; }
+  @media (max-width: 560px) { .layout.cols-3 { grid-template-columns: 1fr; } }
+  .flow { margin: 1.4rem 0; counter-reset: step; }
+  .step { position: relative; background: #161a21; border: 2px solid #2a2f3a; border-left: 4px solid #6cb6ff; border-radius: 10px; padding: .6rem .9rem .6rem 3.2rem; margin-bottom: 1.9rem; counter-increment: step; line-height: 1.6; }
+  .step:last-child { margin-bottom: 0; }
+  .step::before { content: counter(step); position: absolute; left: .8rem; top: .65rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #6cb6ff; color: #0f1115; font-weight: 700; font-size: .9rem; display: grid; place-items: center; font-family: system-ui, sans-serif; }
+  .step:not(:last-child)::after { content: "\2193"; position: absolute; left: 1.15rem; bottom: -1.75rem; color: #6cb6ff; font-size: 1.2rem; line-height: 1.5rem; }
+  .step h3 { margin: 0 0 .2rem; font-size: 1rem; color: #fff; }
+  .step p { margin: .2rem 0; }
+  .summary { background: #13201a; border: 1px solid #2e5a43; border-radius: 10px; padding: .4rem 1.2rem .8rem; margin-top: 2.5rem; }
+  .summary h2 { color: #7ee2a8; border-bottom-color: #2e5a43; margin-top: 1rem; }
+  .quiz h2::after { content: "Tap a question to see its answer"; display: block; margin-top: .2rem; font-size: .8rem; font-weight: normal; color: #8b949e; }
+  .quiz details { background: #161a21; border: 1px solid #2a2f3a; border-radius: 8px; margin: .7rem 0; }
+  .quiz summary { cursor: pointer; position: relative; padding: .7rem 1rem .7rem 2.3rem; font-weight: 600; color: #fff; list-style: none; }
+  .quiz summary::-webkit-details-marker { display: none; }
+  .quiz summary::before { content: "\25B8"; position: absolute; left: .95rem; top: .7rem; color: #6cb6ff; transition: transform .15s; }
+  .quiz details[open] > summary::before { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .quiz summary::before { transition: none; } }
+  .quiz summary:hover { color: #6cb6ff; }
+  .quiz summary:focus-visible { outline: 2px solid #6cb6ff; outline-offset: 2px; border-radius: 6px; }
+  .quiz details[open] { border-color: #6cb6ff; }
+  .quiz details[open] > summary { color: #6cb6ff; border-bottom: 1px solid #2a2f3a; }
+  .quiz details > :not(summary) { margin: .6rem 1rem; }
+  .quiz details > :not(summary):last-child { margin-bottom: .9rem; }
+  .src { margin-top: 3rem; font-size: .85rem; color: #8b949e; font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+<h1>Docker කියන්නේ මොකක්ද?</h1>
+
+<h2>Docker විසඳන ප්‍රශ්නය</h2>
+<p>Developer කෙනෙක් විදියට ඔයා අහලා ඇති "it works on my machine" කියන කතාව. ඔයා app එකක් හදනකොට ඒක හරියට run වෙන්න ඒකට ගැළපෙන language version එක, libraries සහ settings ඕන වෙනවා.</p>
+<p>ඔයාගේ laptop එකේ මේ හැමදේම හරියට තිබුණට, යාළුවාගේ computer එකේ හරි server එකක හරි මේ දේවල් වෙනස් වෙන්න පුළුවන්. එතකොට ඔයාගේ machine එකේ හොඳට වැඩ කරපු app එක, වෙන තැනකට දාපු ගමන් කැඩෙනවා.</p>
+
+<h2>Docker කියන්නේ මොකක්ද?</h2>
+<p>Docker කරන්නේ මේ ප්‍රශ්නයට හරිම සරල විසඳුමක් දෙන එකයි. ඒකෙන් ඔයාගේ app එකයි, ඒක run වෙන්න ඕන කරන හැම දෙයක්මයි එකට pack කරලා <strong>container</strong> එකක් ඇතුළට දානවා.</p>
+<p>එතකොට ඔයාගේ laptop එකේදීත්, යාළුවාගේ PC එකේදීත්, server එකේදීත් app එක කිසිම වෙනසක් නැතුව එකම විදියට run වෙනවා.</p>
+<div class="box"><p><strong>මූලිකම අදහස:</strong> App එක විතරක් යවන්නේ නැතුව, ඒකට ඕන environment එකත් එක්කම එක container එකක දාලා යවන නිසා හැම තැනම එකම විදියට වැඩ කරනවා.</p></div>
+
+<h2>Image, Container සහ Dockerfile</h2>
+<p>Docker ඉගෙන ගනිද්දී ඔයාට නිතරම ඇහෙන වචන තුනක් තියෙනවා. ඒ තමයි <code>Dockerfile</code>, image සහ container.</p>
+<ul>
+<li><code>Dockerfile</code>: Image එකක් build කරන්න ඕන steps ටික ලියලා තියෙන text file එක.</li>
+<li><strong>Image</strong>: App එක හදන recipe එක නැත්නම් template එක. මේක read only, ඒ කියන්නේ හැදුවට පස්සේ ඒක ඇතුළේ වෙනස්කම් කරන්නේ නෑ.</li>
+<li><strong>Container</strong>: Image එකකින් හදාගෙන දැන් run වෙමින් තියෙන copy එකක්. එක image එකකින් ඔයාට containers ගොඩක් start කරගන්න පුළුවන්.</li>
+</ul>
+
+<div class="layout cols-3">
+<div class="area c2"><h3>Dockerfile</h3><p>Image එක හදන steps ටික, text විදියට ලියලා තියෙන file එක.</p></div>
+<div class="area c1"><h3>Image</h3><p>හදලා ඉවර template එක. Read only, වෙන අය එක්ක share කරන්න පුළුවන්.</p></div>
+<div class="area c3"><h3>Container</h3><p>Image එකෙන් හදලා run වෙන copy එක. ගොඩක් start කරන්න පුළුවන්.</p></div>
+</div>
+
+<h2>Containers සහ Virtual Machines අතර වෙනස</h2>
+<p>සමහර අය හිතනවා container එකක් කියන්නෙත් virtual machine එකක්මයි කියලා. හැබැයි මේ දෙක අතර ලොකු වෙනසක් තියෙනවා.</p>
+<p>Virtual machine එකකදී සම්පූර්ණ අමතර operating system එකක්ම run වෙනවා. ඒ නිසා ඒක ගොඩක් බරයි, වගේම start වෙන්නත් වෙලා යනවා. හැබැයි container එකක් ඔයාගේ host computer එකේ තියෙන Linux kernel එක share කරගන්නවා. ඒක ඇතුළේ pack කරන්නේ app එකයි ඒකේ libraries ටිකයි විතරයි. ඒ නිසා container එකක් හරිම සැහැල්ලුයි, තත්පර ගාණකින් start වෙනවා.</p>
+
+<div class="table-wrap"><table>
+<thead>
+<tr><th>ලක්ෂණය</th><th>Virtual Machine</th><th>Container</th></tr>
+</thead>
+<tbody>
+<tr><td>Size</td><td>බරයි</td><td>සැහැල්ලුයි</td></tr>
+<tr><td>Start time</td><td>Start වෙන්න වෙලා යනවා</td><td>තත්පර ගාණකින් start වෙනවා</td></tr>
+<tr><td>What is inside</td><td>සම්පූර්ණ අමතර operating system එකක්</td><td>App එකයි ඒකේ libraries ටිකයි (host ගේ Linux kernel එක share කරගන්නවා)</td></tr>
+</tbody>
+</table></div>
+
+<h2>Docker පාවිච්චි කරන්නේ කොහොමද?</h2>
+<p>මුල ඉඳන් අගට Docker පාවිච්චි කරන විදිය මේ පියවර හතරෙන් බලාගන්න පුළුවන්.</p>
+
+<div class="flow">
+<div class="step"><h3>Dockerfile එකක් ලියන්න</h3><p>Base image එක දාන්න, ඔයාගේ code එක copy කරන්න, ඕන දේවල් install කරන්න, ඒක start කරන විදිය කියන්න.</p></div>
+<div class="step"><h3>Image එක build කරන්න</h3><p><code>docker build</code> command එකෙන් <code>Dockerfile</code> එක image එකක් බවට හරවනවා.</p></div>
+<div class="step"><h3>Container එකක් run කරන්න</h3><p><code>docker run</code> command එකෙන් image එකෙන් container එකක් start කරනවා.</p></div>
+<div class="step"><h3>Share කරන්න</h3><p>Docker Hub වගේ registry එකකට image එක push කරන්න. එතකොට අනිත් අයටයි servers වලටයි ඒක pull කරගන්න පුළුවන්.</p></div>
+</div>
+
+<h2>ඇත්ත උදාහරණයක්</h2>
+<p>පොඩි Node.js app එකකට <code>Dockerfile</code> එකක් ලියන විදිය බලමු.</p>
+<pre>FROM node:22-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+CMD ["node", "server.js"]</pre>
+<p>මේ file එකේදී මුලින්ම <code>node:22-alpine</code> base image එක අරගෙන, <code>/app</code> folder එක ඇතුළට <code>package*.json</code> copy කරලා <code>npm install</code> run කරනවා. ඊටපස්සේ ඉතිරි code එකත් copy කරලා, container එක start වෙද්දී <code>server.js</code> run කරන්න කියලා කියනවා.</p>
+<p>දැන් image එක හදලා container එක run කරන්න මේ commands ටික පාවිච්චි කරනවා.</p>
+<pre>docker build -t my-app .
+docker run -p 3000:3000 my-app
+docker ps</pre>
+<p>මෙතන <code>-p 3000:3000</code> කියන කොටසින් කරන්නේ ඔයාගේ computer එකේ port 3000 එක container එක ඇතුළේ තියෙන port 3000 එකට connect කරන එකයි. එතකොට ඔයාට browser එකෙන් <code>http://localhost:3000</code> open කරලා app එක බලන්න පුළුවන්.</p>
+
+<h2>Docker පාවිච්චි වෙන තැන්</h2>
+<p>අද කාලේ software හදද්දී ගොඩක් තැන් වල Docker පාවිච්චි කරනවා.</p>
+<ul>
+<li>Computer එකේ install කරන්නේ නැතුව databases locally run කරන්න.</li>
+<li>මුළු team එකටම එකම setup එක තියාගන්න.</li>
+<li>CI pipelines වල වැඩ වලට.</li>
+<li>Cloud services වලට deploy කරන්න (උදාහරණයක් විදියට AWS ECS සහ Kubernetes).</li>
+</ul>
+
+<h2>හොඳ පැති සහ නරක පැති</h2>
+<p>ඕනම tool එකක් වගේ Docker වලත් හොඳ පැති වගේම අවධානය දෙන්න ඕන පැතිත් තියෙනවා.</p>
+<h3>හොඳ පැති</h3>
+<ul>
+<li>හැම තැනම එකම විදියට වැඩ කරනවා.</li>
+<li>Start වෙන්න හරිම ඉක්මන්.</li>
+<li>වෙන අය එක්ක share කරන්න ලේසියි.</li>
+<li>ඕන වෙලාවක අයින් කරලා අලුතින්ම පටන් ගන්න ලේසියි.</li>
+</ul>
+<h3>නරක පැති</h3>
+<ul>
+<li>අලුතින් තවත් tool එකක් ඉගෙන ගන්න වෙනවා.</li>
+<li>සැලකිල්ලෙන් වැඩ කළේ නැත්නම් images ගොඩක් ලොකු වෙන්න පුළුවන්.</li>
+<li>Windows සහ macOS වලදී Docker run වෙන්නේ පොඩි Linux virtual machine එකක් ඇතුළේ.</li>
+<li>Volume එකක් පාවිච්චි කළේ නැත්නම්, container එක remove කළාම ඒක ඇතුළේ තිබුණ data නැති වෙනවා.</li>
+</ul>
+<div class="box"><p><strong>වැදගත් දෙයක්:</strong> Container එකක් ඇතුළේ තියෙන data පරිස්සම් කරගන්න ඕන නම්, අනිවාර්යයෙන්ම volume එකක් පාවිච්චි කරන්න. නැත්නම් container එක remove කරද්දී ඒ data ටිකත් එක්කම නැති වෙලා යනවා.</p></div>
+
+<div class="summary"><h2>Summary</h2><p>Docker කියන්නේ ඔයාගේ app එකයි ඒකට ඕන කරන libraries සහ settings ටිකයි එක container එකකට pack කරලා, laptop එකේ ඉඳන් server එක දක්වා හැම තැනම එකම විදියට run කරන්න උදව් වෙන tool එකක්. <code>Dockerfile</code> එකක steps ලියලා read only image එකක් build කළාම, ඒකෙන් තත්පර ගාණකින් containers run කරලා Docker Hub වගේ registry එකක් හරහා හැමෝම එක්ක share කරන්න පුළුවන්. Virtual machines වල වගේ මුළු operating system එකක්ම run නොකර host ගේ Linux kernel එක share කරගන්න නිසා containers හරිම සැහැල්ලුයි වගේම වේගවත්. මේ නිසා "it works on my machine" ගැටලුව නැති වෙලා, local databases run කරන්න, team setup එක සමාන කරගන්න සහ cloud වලට deploy කරන්න වැඩේ ගොඩක් පහසු වෙනවා.</p></div>
+
+<div class="quiz"><h2>Test yourself</h2>
+<details><summary>1. ඇයි එක computer එකක හොඳට වැඩ කරන app එකක් තවත් computer එකක හරි server එකක හරි කැඩෙන්න පුළුවන්?</summary><p>App එකක් හරියට වැඩ කරන්න නම් ඒකට හරි language version එක, libraries සහ settings ඕන වෙනවා. වෙන computer එකක හරි server එකක හරි මේ දේවල් වෙනස් වුණොත් app එක කැඩෙනවා.</p></details>
+<details><summary>2. Docker පාවිච්චි කළාම "it works on my machine" කියන ප්‍රශ්නය විසඳෙන්නේ කොහොමද?</summary><p>Docker ඔයාගේ app එකයි ඒකට ඕන කරන හැම දෙයක්මයි එකට pack කරලා container එකක් ඇතුළට දානවා. ඒ නිසා ඔයාගේ laptop එකේ, යාළුවාගේ PC එකේ සහ server එකේ app එක එකම විදියට run වෙනවා.</p></details>
+<details><summary>3. Image එකක් සහ container එකක් අතර තියෙන ප්‍රධාන වෙනස මොකක්ද?</summary><p>Image එක කියන්නේ app එක හදන read only recipe එක නැත්නම් template එකයි. Container එක කියන්නේ ඒ image එකෙන් හදාගෙන run වෙන copy එකක් වන අතර, එක image එකකින් containers ගොඩක් start කරන්න පුළුවන්.</p></details>
+<details><summary>4. ඔයාට අලුත් image එකක් හදන්න ඕන නම්, ඒක හදන steps ටික text විදියට ලියන්නේ මොන file එකේද?</summary><p>ඒ steps ටික ලියන්නේ <code>Dockerfile</code> එකේ. <code>Dockerfile</code> කියන්නේ image එකක් build කරන්න අවශ්‍ය steps ලියලා තියෙන text file එකයි.</p></details>
+<details><summary>5. Virtual machine එකකට වඩා container එකක් සැහැල්ලු වෙලා තත්පර ගාණකින් start වෙන්නේ ඇයි?</summary><p>Virtual machine එකක් සම්පූර්ණ අමතර operating system එකක්ම run කරන නිසා බරයි වගේම start වෙන්න වෙලා යනවා. Container එකක් host ගේ Linux kernel එක share කරගෙන app එකයි libraries ටිකයි විතරක් pack කරන නිසා සැහැල්ලුයි, ඉක්මනින් start වෙනවා.</p></details>
+<details><summary>6. <code>Dockerfile</code> එකක් ලිව්වට පස්සේ, වෙන අයටයි servers වලටයි ගන්න පුළුවන් විදියට image එක හදලා share කරන්නේ කොහොමද?</summary><p>මුලින්ම <code>docker build</code> command එකෙන් <code>Dockerfile</code> එක image එකක් බවට හරවන්න ඕන. ඊටපස්සේ Docker Hub වගේ registry එකකට image එක push කළාම අනිත් අයටයි servers වලටයි ඒක pull කරගන්න පුළුවන්.</p></details>
+<details><summary>7. Node.js app එකක් run කරද්දී <code>docker run -p 3000:3000 my-app</code> command එකේ <code>-p 3000:3000</code> දාන්නේ ඇයි?</summary><p><code>-p 3000:3000</code> කියන කොටසින් ඔයාගේ computer එකේ port 3000 එක container එක ඇතුළේ තියෙන port 3000 එකට connect කරනවා. එතකොට browser එකේ <code>http://localhost:3000</code> open කරලා app එක බලන්න පුළුවන්.</p></details>
+<details><summary>8. උදාහරණ Node.js <code>Dockerfile</code> එකේදී libraries install කරගන්නේ කොහොමද?</summary><p>මුලින් <code>COPY package*.json ./</code> මගින් <code>package*.json</code> files copy කරලා, ඊටපස්සේ <code>RUN npm install</code> command එක run කරලා ඕන libraries install කරගන්නවා.</p></details>
+<details><summary>9. ඔයාගේ team එකේ හැමෝගෙම computer වල database එක වෙනම install කරන්නේ නැතුව වැඩ කරන්න Docker උදව් වෙන්නේ කොහොමද?</summary><p>Docker පාවිච්චි කරලා local machine එකේ install කරන්නේ නැතුව databases run කරන්න පුළුවන්. ඒ වගේම මුළු team එකටම එකම setup එක තියාගන්නත් පුළුවන්.</p></details>
+<details><summary>10. Container එකක් remove කළාම ඒක ඇතුළේ තියෙන data නැති වෙන එක වළක්වා ගන්නේ කොහොමද?</summary><p>Volume එකක් පාවිච්චි කළේ නැත්නම් container එක remove කළාම data නැති වෙනවා. ඒ නිසා data රැකගන්න නම් volume එකක් පාවිච්චි කරන්න ඕන.</p></details>
+</div>
+<div class="src">Sources: <a href="https://docs.docker.com/get-started/">Docker docs: Get started</a> · <a href="https://docs.docker.com/reference/dockerfile/">Docker docs: Dockerfile reference</a></div>
+</main>
+</body>
+</html>

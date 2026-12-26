@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# Helpers for the kuppi skill: check the Sinhala fragment, build the dark page, screenshot it.
+#
+#   kuppi-page.sh check [--md] [--quiz] <body.raw> [must-have ...]
+#   kuppi-page.sh build <body.raw> <out.html> <title> [sources.txt]
+#   kuppi-page.sh shot  <page.html> <out-dir>
+#
+# sources.txt: one "Label|URL" per line. Needs bash and python3; `shot` also needs a
+# Chrome or Chromium (Zen/Firefox and uv are optional extras).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+
+die() { echo "error: $*" >&2; exit 1; }
+
+cmd="${1:-}"; shift || true
+
+case "$cmd" in
+check)
+    md=0; quiz=0
+    while [[ "${1:-}" == --* ]]; do
+        case "$1" in
+            --md) md=1 ;;
+            --quiz) quiz=1 ;;
+            *) die "unknown flag: $1" ;;
+        esac
+        shift
+    done
+    [[ $# -ge 1 ]] || die "usage: check [--md] [--quiz] <body.raw> [must-have ...]"
+    python3 -I - "$md" "$quiz" "$@" <<'PY'
+import re, sys
+md, quiz = sys.argv[1] == "1", sys.argv[2] == "1"
+path, musts = sys.argv[3], sys.argv[4:]
+text = open(path, encoding="utf-8").read()
+fails, notes = [], []
+
+if not text.strip():
+    fails.append("output is empty (agy blocked a tool? check the prompt header)")
+sinhala_lines = sum(1 for l in text.splitlines() if re.search("[\u0D80-\u0DFF]", l))
+if sinhala_lines == 0:
+    fails.append("no Sinhala text found")
+dashes = len(re.findall("[\u2014\u2013]", text))
+if dashes:
+    fails.append(f"{dashes} em/en dash(es) found")
+
+if not md:
+    if "```" in text:
+        fails.append("markdown code fence found (strip it)")
+    allowed = {"h1","h2","h3","p","ul","ol","li","strong","em","code","pre","div",
+               "table","thead","tbody","tr","th","td","br","a"}
+    classes = {"box", "summary", "layout", "cols-1", "cols-2", "cols-3", "cols-1-2",
+               "cols-2-1", "area", "wide", "c1", "c2", "c3", "c4", "flow", "step"}
+    if quiz:
+        allowed |= {"details", "summary"}
+        classes.add("quiz")
+    tags = re.findall(r"</?([a-zA-Z][a-zA-Z0-9]*)", text)
+    bad = sorted(set(t.lower() for t in tags) - allowed)
+    if bad:
+        fails.append("tags not allowed: " + ", ".join(bad))
+    for d in re.findall(r"<div[^>]*>", text):
+        m = re.fullmatch(r'<div class="([a-z0-9 -]+)">', d)
+        if not m or not set(m.group(1).split()) <= classes:
+            fails.append(f"unexpected div: {d}")
+    for block in re.findall(r"<pre[^>]*>(.*?)</pre>", text, re.S):
+        if re.search(r"\+-{3,}|^\s*\|.*\|\s*$", block, re.M):
+            fails.append("text-character diagram in <pre>; use a layout or flow diagram")
+            break
+    for kind in ("layout", "flow"):
+        n = len(re.findall(rf'<div class="{kind}[ "]', text))
+        if n:
+            notes.append(f"{n} {kind} diagram(s)")
+    if not re.search(r"<h1[\s>]", text):
+        notes.append("no <h1> title")
+    if '<div class="summary">' not in text:
+        fails.append('no summary section (<div class="summary">)')
+    if quiz:
+        if '<div class="quiz">' not in text:
+            fails.append('no quiz section (<div class="quiz">)')
+        blocks = re.findall(r"<details\b[^>]*>(.*?)</details>", text, re.S)
+        sections = len(re.findall(r"<h2[\s>]", text)) - 2  # minus Summary and Test yourself
+        if len(blocks) < max(sections, 1):
+            fails.append(f"only {len(blocks)} questions for {sections} sections (need one per section)")
+        no_q = sum(1 for b in blocks if "<summary>" not in b)
+        no_a = sum(1 for b in blocks if not re.sub(r"<summary>.*?</summary>", "", b, flags=re.S).strip())
+        if no_q:
+            fails.append(f"{no_q} question block(s) without <summary>")
+        if no_a:
+            fails.append(f"{no_a} question(s) without an answer")
+        if re.search(r"<details[^>]*\bopen\b", text):
+            fails.append("a question starts open; answers must start hidden")
+        notes.append(f"{len(blocks)} questions, {sections} content sections")
+
+for m in musts:
+    if m not in text:
+        fails.append(f"missing must-have: {m}")
+
+print(f"bytes {len(text.encode())}, Sinhala lines {sinhala_lines}, must-haves {len(musts) - sum(1 for f in fails if f.startswith('missing'))}/{len(musts)}")
+for n in notes:
+    print("note:", n)
+for f in fails:
+    print("FAIL:", f)
+print("ok" if not fails else "check failed")
+sys.exit(1 if fails else 0)
+PY
+    ;;
+build)
+    [[ $# -ge 3 ]] || die "usage: build <body.raw> <out.html> <title> [sources.txt]"
+    python3 -I - "$HERE/template.html" "$@" <<'PY'
+import html, os, re, sys
+tpl_path, body_path, out, title = sys.argv[1:5]
+src_path = sys.argv[5] if len(sys.argv) > 5 else ""
+body = open(body_path, encoding="utf-8").read().strip()
+body = re.sub(r"^```[a-z]*\n|\n```$", "", body)
+body = re.sub(r"<table\b", '<div class="table-wrap"><table', body)
+body = body.replace("</table>", "</table></div>")
+sources = ""
+if src_path:
+    links = []
+    for line in open(src_path, encoding="utf-8"):
+        line = line.strip()
+        if not line or "|" not in line:
+            continue
+        label, url = (p.strip() for p in line.split("|", 1))
+        links.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(label)}</a>')
+    if links:
+        sources = '<div class="src">Sources: ' + " · ".join(links) + "</div>"
+page = open(tpl_path, encoding="utf-8").read()
+page = page.replace("{{TITLE}}", html.escape(title)).replace("{{SOURCES}}", sources).replace("{{BODY}}", body)
+os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+open(out, "w", encoding="utf-8").write(page)
+print("wrote", os.path.abspath(out))
+PY
+    ;;
+shot)
+    [[ $# -eq 2 ]] || die "usage: shot <page.html> <out-dir>"
+    page="$(readlink -f "$1")"
+    mkdir -p "$2"; outdir="$(cd "$2" && pwd)"
+
+    # Chrome or Chromium: agent-browser's copy first, then common names and macOS.
+    chrome=""
+    for c in $(command ls -d "$HOME"/.agent-browser/browsers/chrome-*/chrome 2>/dev/null | sort -V -r) \
+             google-chrome-stable google-chrome chromium chromium-browser \
+             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+        if command -v "$c" >/dev/null 2>&1 || [[ -x "$c" ]]; then chrome="$c"; break; fi
+    done
+    [[ -n "$chrome" ]] || die "no Chrome or Chromium found; install one, or skip the screenshots"
+    shoot() { "$chrome" --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+        --window-size="$1" --virtual-time-budget=3000 --screenshot="$2" "file://$3" >/dev/null 2>&1; }
+    for w in 1366 390; do
+        shoot "$w,900" "$outdir/shot-$w.png" "$page"
+        echo "$outdir/shot-$w.png"
+    done
+
+    # Firefox engine (Zen or Firefox) can pick other fonts, so shoot it too when present.
+    # A private profile keeps it away from any browser window that is already open.
+    # Flatpak browsers need the folders shared in; the page's folder read-only, unless it
+    # is the output folder itself (then read-only would stop the profile being written).
+    mounts=(--filesystem="$outdir")
+    pagedir="$(dirname "$page")"
+    [[ "$pagedir" != "$outdir" ]] && mounts+=(--filesystem="$pagedir":ro)
+    ff=()
+    if command -v flatpak >/dev/null && flatpak info app.zen_browser.zen >/dev/null 2>&1; then
+        ff=(flatpak run "${mounts[@]}" app.zen_browser.zen)
+    elif command -v zen >/dev/null; then ff=(zen)
+    elif command -v firefox >/dev/null; then ff=(firefox)
+    elif command -v flatpak >/dev/null && flatpak info org.mozilla.firefox >/dev/null 2>&1; then
+        ff=(flatpak run "${mounts[@]}" org.mozilla.firefox)
+    fi
+    if [[ ${#ff[@]} -gt 0 ]]; then
+        to=(); command -v timeout >/dev/null && to=(timeout 90)
+        mkdir -p "$outdir/ff-profile"
+        for w in 1366 390; do
+            rm -f "$outdir/ff-$w.png"
+            "${to[@]}" "${ff[@]}" --headless --no-remote --profile "$outdir/ff-profile" \
+                --window-size="$w,1200" --screenshot "$outdir/ff-$w.png" "file://$page" >/dev/null 2>&1 || true
+            if [[ -s "$outdir/ff-$w.png" ]]; then echo "$outdir/ff-$w.png"
+            else echo "note: Firefox-engine shot at $w px failed (${ff[*]})"; fi
+        done
+    fi
+
+    # Whole page at phone width, every quiz answer opened, trimmed and cut into readable
+    # parts. Needs uv (for Pillow); skipped without it.
+    full="$page"
+    if grep -q "<details" "$page"; then
+        sed 's/<details>/<details open>/g' "$page" > "$outdir/.open-copy.html"
+        full="$outdir/.open-copy.html"
+    fi
+    if command -v uv >/dev/null; then
+        shoot "390,16000" "$outdir/full-390.png" "$full"
+        (cd "$outdir" && uv run -q --with pillow python -I - "$outdir/full-390.png" <<'PY'
+import sys
+from PIL import Image
+path = sys.argv[1]
+im = Image.open(path).convert("RGB")
+w, h = im.size
+px, bg, end = im.load(), im.getpixel((0, h - 1)), 0
+for y in range(h - 1, 0, -4):
+    if any(px[x, y] != bg for x in range(0, w, 3)):
+        end = min(h, y + 40)
+        break
+part, top = 1, 0
+while top < end:
+    out = path.replace(".png", f"-part{part}.png")
+    im.crop((0, top, w, min(end, top + 1800))).save(out)
+    print(out)
+    part, top = part + 1, top + 1800
+PY
+        )
+    else
+        echo "note: uv not found, skipped the full-page shots"
+    fi
+    ;;
+*)
+    sed -n '2,8p' "${BASH_SOURCE[0]}"
+    exit 2
+    ;;
+esac

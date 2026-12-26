@@ -1,0 +1,98 @@
+# kuppi
+
+An agent skill that explains anything in **casual, spoken Sinhala**, as a clean dark
+web page with drawn diagrams, a summary and an optional quiz.
+
+Named after a *kuppi*: the session where a friend explains a subject the night before
+the exam, in everyday Sinhala, with technical words left in English the way we actually
+talk, and a few quick questions at the end.
+
+![The top of a kuppi page about Docker](docs/page-top.png)
+
+## What you get
+
+- **A real explanation, not a word-for-word translation.** Facts are gathered in English
+  first, then written in natural Sinhala. Terms like *server*, *deploy* or *container*
+  stay in English.
+- **Drawn diagrams.** Layout boxes and numbered step flows, drawn with HTML and CSS, so
+  Sinhala text fits and they work on a phone.
+- **A summary** at the end of every page.
+- **Quiz mode.** Questions that cover every section, with each answer hidden until you
+  tap it.
+- **Checked before you see it.** A script checks that commands, numbers and names
+  survived, and the page is screenshotted in Chrome (and Firefox or Zen if present).
+
+| Diagrams | Summary and quiz |
+| --- | --- |
+| ![Layout and flow diagrams](docs/diagrams.png) | ![Summary box and quiz with one answer open](docs/summary-quiz.png) |
+
+See a full example: [examples/docker.html](examples/docker.html) (download it and open
+it in your browser).
+
+## Install
+
+With the [skills](https://github.com/vercel-labs/skills) CLI (works with Claude Code,
+OpenCode, Codex and other agents):
+
+```sh
+npx skills add itswijay/kuppi
+```
+
+Or copy `skills/kuppi` into your agent's skills folder, for example
+`~/.claude/skills/kuppi` for Claude Code.
+
+## Use
+
+```
+/kuppi What is Kubernetes
+/kuppi quiz How Git branching works
+/kuppi https://some-article-or-docs-page
+/kuppi ./notes/lecture-3.md
+```
+
+Plain requests work too: *"explain OAuth in casual Sinhala"*, *"translate this to
+Sinhala"*, *"make Sinhala revision questions for this"*.
+
+The page is saved in `~/sinhala/` (or your current project) and opened in your browser.
+Your agent replies in English, because most terminals cannot show Sinhala properly.
+
+## Requirements
+
+- An agent that supports skills (Claude Code, OpenCode, Codex, ...).
+- `bash` and `python3`.
+- A Sinhala font: [Noto Sans Sinhala](https://fonts.google.com/noto/specimen/Noto+Sans+Sinhala)
+  is best (`sudo dnf install google-noto-sans-sinhala-vf-fonts` on Fedora,
+  `sudo apt install fonts-noto-core` on Debian/Ubuntu). The built-in Sinhala fonts on
+  Windows and macOS also work.
+- Optional: Chrome or Chromium for the screenshot check, `uv` for full-page shots,
+  Firefox or Zen for a second engine.
+
+### Who writes the Sinhala?
+
+- If agy (the Antigravity CLI) is installed, Gemini
+  writes it. Gemini writes very natural Sinhala, and this saves your main agent's tokens.
+  Set `KUPPI_AGY_MODEL` to choose the model.
+- Otherwise your own agent writes it.
+
+Either way, the facts and checks come from your agent, and the Sinhala goes straight into
+the page file, never into the chat.
+
+## How it works
+
+1. Gather the facts in English (read the URL or file, look up anything that changes).
+2. Build a prompt from the fixed writing rules (`prompt-header.md`), the diagram blocks
+   (`prompt-diagrams.md`) and, in quiz mode, the quiz rules (`prompt-quiz.md`).
+3. The writer produces an HTML fragment.
+4. `kuppi-page.sh check` makes sure it is valid and nothing important was lost.
+5. `kuppi-page.sh build` puts it in `template.html`.
+6. `kuppi-page.sh shot` screenshots it at desktop and phone width for a last look.
+
+## Make it yours
+
+Everything is plain text. Change the tone in `prompt-header.md`, the colours and layout
+in `template.html`, the quiz style in `prompt-quiz.md`. Or just tell your agent what you
+want different ("shorter pages", "more examples") and it will edit the skill.
+
+## License
+
+[MIT](LICENSE)
