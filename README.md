@@ -7,7 +7,7 @@ Named after a *kuppi*: the session where a friend explains a subject the night b
 the exam, in everyday Sinhala, with technical words left in English the way we actually
 talk, and a few quick questions at the end.
 
-![The top of a kuppi page about Docker](docs/page-top.png)
+![The top of a kuppi page about Docker](docs/kuppi-page-top.png)
 
 ## What you get
 
@@ -24,7 +24,7 @@ talk, and a few quick questions at the end.
 
 | Diagrams | Summary and quiz |
 | --- | --- |
-| ![Layout and flow diagrams](docs/diagrams.png) | ![Summary box and quiz with one answer open](docs/summary-quiz.png) |
+| ![Layout and flow diagrams](docs/kuppi-diagrams.png) | ![Summary box and quiz with one answer open](docs/kuppi-summary-quiz.png) |
 
 See a full example: [examples/docker.html](examples/docker.html) (download it and open
 it in your browser).
