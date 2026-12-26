@@ -2,6 +2,12 @@
 
 What changed and why, newest first.
 
+## 1.0.1 (2026-12-27)
+
+- agy is now clearly the recommended writer, in the README and the skill: Gemini writes
+  more natural, warm and relatable Sinhala than most agents. Without agy, the reply
+  suggests installing it.
+
 ## 1.0.0 (2026-12-27)
 
 First public release.

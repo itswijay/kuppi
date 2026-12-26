@@ -64,15 +64,19 @@ Your agent replies in English, because most terminals cannot show Sinhala proper
   is best (`sudo dnf install google-noto-sans-sinhala-vf-fonts` on Fedora,
   `sudo apt install fonts-noto-core` on Debian/Ubuntu). The built-in Sinhala fonts on
   Windows and macOS also work.
+- Recommended: agy (the Antigravity CLI), for the most natural Sinhala (see below).
 - Optional: Chrome or Chromium for the screenshot check, `uv` for full-page shots,
   Firefox or Zen for a second engine.
 
 ### Who writes the Sinhala?
 
-- If agy (the Antigravity CLI) is installed, Gemini
-  writes it. Gemini writes very natural Sinhala, and this saves your main agent's tokens.
-  Set `KUPPI_AGY_MODEL` to choose the model.
-- Otherwise your own agent writes it.
+**Recommended: install agy (the Antigravity CLI).** When agy is installed, Gemini writes
+the Sinhala, and it gives the most natural, warm and relatable Sinhala: it reads like a
+friend talking, not like a translation. It also saves your main agent's tokens. Set
+`KUPPI_AGY_MODEL` to choose the model.
+
+Without agy, your own agent writes the Sinhala. That works, but it usually sounds a bit
+more formal and less natural.
 
 Either way, the facts and checks come from your agent, and the Sinhala goes straight into
 the page file, never into the chat.
