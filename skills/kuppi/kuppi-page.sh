@@ -4,6 +4,7 @@
 #   kuppi-page.sh check [--md] [--quiz] <body.raw> [must-have ...]
 #   kuppi-page.sh build <body.raw> <out.html> <title> [sources.txt]
 #   kuppi-page.sh shot  <page.html> <out-dir>
+#   kuppi-page.sh scan  <page.html> [--terms-file f] [term ...]   (privacy check before sharing)
 #
 # sources.txt: one "Label|URL" per line. Needs bash and python3; `shot` also needs a
 # Chrome or Chromium (Zen/Firefox and uv are optional extras).
@@ -209,6 +210,52 @@ PY
     else
         echo "note: uv not found, skipped the full-page shots"
     fi
+    ;;
+scan)
+    [[ $# -ge 1 ]] || die "usage: scan <page.html> [--terms-file f] [term ...]"
+    page="$1"; shift
+    terms=()
+    while [[ $# -gt 0 ]]; do
+        if [[ "$1" == "--terms-file" ]]; then
+            if [[ -f "${2:-}" ]]; then
+                while IFS= read -r t; do [[ -n "${t// }" ]] && terms+=("$t"); done < "$2"
+            else echo "note: no terms file at ${2:-?}; pass personal terms as arguments instead"; fi
+            shift 2
+        else terms+=("$1"); shift; fi
+    done
+    IFS=, read -r -a envterms <<< "${KUPPI_PRIVATE_TERMS:-}"
+    email="$(git config user.email 2>/dev/null || true)"
+    python3 -I - "$page" "$HOME" "${USER:-$(id -un)}" "$(hostname 2>/dev/null || true)" "$email" \
+        "${terms[@]}" "${envterms[@]}" <<'PY'
+import re, sys
+path, home, user, host, email = sys.argv[1:6]
+extra = [t.strip() for t in sys.argv[6:] if t.strip()]
+text = open(path, encoding="utf-8").read()
+checks = []
+if home:
+    checks.append(("home folder path", re.escape(home)))
+checks.append(("someone's home folder path", r"/(?:home|Users)/[A-Za-z0-9._-]+"))
+if len(user) >= 3:
+    checks.append(("your username", rf"\b{re.escape(user)}\b"))
+if len(host) >= 3 and host not in ("localhost", "fedora", "ubuntu"):
+    checks.append(("this computer's name", rf"\b{re.escape(host)}\b"))
+if email:
+    checks.append(("your git email", re.escape(email)))
+checks.append(("an email address", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"))
+checks.append(("a private IP address", r"\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}\b"))
+checks.append(("something that looks like a key or token", r"\b(?:sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{16,}\b"))
+for term in dict.fromkeys(extra):
+    checks.append((f"private term '{term}'", re.escape(term)))
+print(f"checked: general patterns + {len(set(extra))} private term(s)")
+found = 0
+for label, pattern in checks:
+    hits = sorted(set(m.group(0) for m in re.finditer(pattern, text, re.I)))
+    if hits:
+        found += 1
+        print(f"FLAG: {label}: " + ", ".join(hits[:5]))
+print("ok: nothing personal found" if not found else "check failed: remove these (or confirm with the user) before sharing")
+sys.exit(1 if found else 0)
+PY
     ;;
 *)
     sed -n '2,8p' "${BASH_SOURCE[0]}"

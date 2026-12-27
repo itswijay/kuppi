@@ -74,6 +74,7 @@ Or copy `skills/kuppi` into your agent's skills folder, for example
 ```
 /kuppi What is Kubernetes
 /kuppi quiz How Git branching works
+/kuppi share What is an API
 /kuppi https://some-article-or-docs-page
 /kuppi ./notes/lecture-3.md
 ```
@@ -82,6 +83,7 @@ Plain requests work too: *"explain OAuth in casual Sinhala"*, *"translate this t
 Sinhala"*, *"make Sinhala revision questions for this"*.
 
 The page is saved in `~/sinhala/` (or your current project) and opened in your browser.
+With `share`, it is also published to a link you can send to friends (see below).
 Your agent replies in English, because most terminals cannot show Sinhala properly.
 
 ## Requirements
@@ -94,7 +96,7 @@ Your agent replies in English, because most terminals cannot show Sinhala proper
   Windows and macOS also work.
 - Recommended: agy (the Antigravity CLI), for the most natural Sinhala (see below).
 - Optional: Chrome or Chromium for the screenshot check, `uv` for full-page shots,
-  Firefox or Zen for a second engine.
+  Firefox or Zen for a second engine, the here-now skill for sharing.
 
 ### Who writes the Sinhala?
 
@@ -109,6 +111,23 @@ more formal and less natural.
 Either way, the facts and checks come from your agent, and the Sinhala goes straight into
 the page file, never into the chat.
 
+### Sharing a page
+
+`/kuppi share <topic>` (or "share it" after any page) publishes the page so your study
+group can open it on their phones. It needs a publishing skill; the recommended one is
+[here-now](https://github.com/heredotnow/skill):
+
+```sh
+npx skills add heredotnow/skill
+```
+
+Pages are never published unless you ask. Before publishing, `kuppi-page.sh scan` checks
+the page for personal details (home folder paths, your username, emails, keys, and any
+words you list in `KUPPI_PRIVATE_TERMS`). Links are public by default; ask for a password
+or invite-only access if you want. Without a here.now account a link lasts 24 hours.
+
+No publishing skill? The HTML file works on its own, so you can just send the file.
+
 ## How it works
 
 1. Gather the facts in English (read the URL or file, look up anything that changes).
@@ -118,6 +137,8 @@ the page file, never into the chat.
 4. `kuppi-page.sh check` makes sure it is valid and nothing important was lost.
 5. `kuppi-page.sh build` puts it in `template.html`.
 6. `kuppi-page.sh shot` screenshots it at desktop and phone width for a last look.
+7. Only with `share`: `kuppi-page.sh scan` checks for personal details, then the page is
+   published.
 
 ## Make it yours
 

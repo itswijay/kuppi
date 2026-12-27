@@ -6,8 +6,9 @@ description: >
   answers. Facts are gathered in English first; the Sinhala is written by agy (Gemini)
   when it is installed, otherwise by the agent itself; scripts check and build the page.
   Use when the user says /kuppi, or asks to "explain in Sinhala", "explain me in casual
-  sinhala", for Sinhala revision questions, or to translate English to Sinhala.
-argument-hint: "[quiz] <topic, URL or file>"
+  sinhala", for Sinhala revision questions, to translate English to Sinhala, or to share
+  a kuppi page online.
+argument-hint: "[quiz] [share] <topic, URL or file>"
 ---
 
 # Kuppi: Sinhala explainer
@@ -26,7 +27,7 @@ Files next to this SKILL.md:
 - `prompt-header.md`: fixed writing rules, always first in the prompt (includes the summary).
 - `prompt-diagrams.md`: the diagram blocks the writer may use (always added).
 - `prompt-quiz.md`: extra rules added only in quiz mode.
-- `kuppi-page.sh`: `check`, `build`, `shot` helpers. Run it by its full path.
+- `kuppi-page.sh`: `check`, `build`, `shot`, `scan` helpers. Run it by its full path.
 
 `$SKILL` below means this skill's folder (the folder this file is in).
 
@@ -37,6 +38,10 @@ Files next to this SKILL.md:
   numbered questions that cover every section, each answer hidden in a `<details>` box
   the user clicks to open, one at a time. Also use quiz mode when the user asks for
   questions, a quiz, self-test or revision questions in their own words.
+
+- `/kuppi share <topic>`: make the page, then publish it to a link others can open (step
+  8). `quiz` and `share` can be combined: `/kuppi quiz share <topic>`. Also share when the
+  user asks to share, publish or send a link to a page you made.
 
 The topic can be plain words, a URL or a file path.
 
@@ -53,7 +58,8 @@ The topic can be plain words, a URL or a file path.
 - Never give agy flags that skip its permission checks (`--dangerously-skip-permissions`,
   `--mode auto`).
 - No em or en dashes anywhere (the check script fails on them).
-- Do not publish the page anywhere unless the user asks.
+- Do not publish the page anywhere unless the user asks (`share`, or in their own
+  words), and never before the privacy scan in step 8 passes.
 
 ## Steps
 
@@ -195,6 +201,32 @@ Then open the page: `xdg-open "<out.html>"` on Linux, `open "<out.html>"` on mac
 - Sources as links.
 - If the topic is something to install or try, end by asking whether to do it. Do not do
   it before the user says yes.
+
+### 8. Share (only when asked)
+
+A shared page is public to anyone who gets the link, so check it first:
+
+```sh
+$SKILL/kuppi-page.sh scan "<out.html>"
+```
+
+It flags home folder paths, the username, the computer's name, email addresses, private
+IP addresses, things that look like keys, and any words in `KUPPI_PRIVATE_TERMS`
+(comma separated, set by the user). Also re-read the facts you put in the prompt for
+anything about the user's own setup, projects or notes. Remove what does not belong
+(rebuild the page with a corrected prompt), or ask the user if it is unclear.
+
+Then publish:
+
+- If a publishing skill is available (for example **here-now**), load it and follow its
+  instructions to publish the page as a single-file site. Public link by default; use a
+  password or invite-only access when the user asks for it. Without a here.now account the
+  link expires after 24 hours; say so, and mention that signing in makes it permanent.
+- If no publishing tool is available, say so and tell the user the HTML file works on its
+  own: they can send the file itself, and it opens on any phone or computer with a Sinhala
+  font (phones have one built in).
+
+In the reply, give the link first, then the local path.
 
 ## Translating instead of explaining
 

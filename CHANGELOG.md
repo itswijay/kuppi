@@ -2,6 +2,16 @@
 
 What changed and why, newest first.
 
+## 1.1.0 (2026-12-27)
+
+- Share option: `/kuppi share <topic>` (or "share it" after a page) publishes the page to a
+  link, using a publishing skill such as here-now when one is available. Never automatic.
+- New `kuppi-page.sh scan`: a privacy check that runs before every publish, because pages
+  can mention the user's own setup. It checks home paths, username, computer name,
+  emails, private IPs and key-like strings, plus the personal details the agent noted in
+  `personal.txt` while writing and private topics from the user's own instructions. No
+  setup needed; `KUPPI_PRIVATE_TERMS` is optional.
+
 ## 1.0.1 (2026-12-27)
 
 - agy is now clearly the recommended writer, in the README and the skill: Gemini writes
