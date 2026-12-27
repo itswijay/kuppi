@@ -96,7 +96,7 @@ if not md:
     if "```" in text:
         fails.append("markdown code fence found (strip it)")
     allowed = {"h1","h2","h3","p","ul","ol","li","strong","em","code","pre","div",
-               "table","thead","tbody","tr","th","td","br","a"}
+               "table","thead","tbody","tr","th","td","br","a","sup","sub"}
     classes = {"box", "summary", "layout", "cols-1", "cols-2", "cols-3", "cols-1-2",
                "cols-2-1", "area", "wide", "c1", "c2", "c3", "c4", "flow", "step"}
     if quiz:
@@ -235,13 +235,40 @@ shot)
         full="$outdir/.open-copy.html"
     fi
     if command -v uv >/dev/null; then
-        shoot "390,16000" "$outdir/full-390.png" "$full"
-        (cd "$outdir" && uv run -q --with pillow python -I - "$outdir/full-390.png" <<'PY'
+        # Chrome cannot take one huge screenshot, so shoot the page in slices: each slice
+        # shifts the page up with a small style. Stop at the first slice whose content
+        # ends before its bottom edge (the end of the page), or after 10 slices.
+        slice=12000; slices=()
+        for ((off = 0; off < 10 * slice; off += slice)); do
+            shifted="$outdir/.slice-$off.html"
+            sed "s#</head>#<style>body{position:relative;top:-${off}px}</style></head>#" "$full" > "$shifted"
+            shoot "390,$slice" "$outdir/.slice-$off.png" "$shifted"
+            rm -f "$shifted"
+            slices+=("$outdir/.slice-$off.png")
+            done_yet="$(cd "$outdir" && uv run -q --with pillow python -I - "$outdir/.slice-$off.png" <<'PY'
 import sys
 from PIL import Image
-path = sys.argv[1]
-im = Image.open(path).convert("RGB")
-w, h = im.size
+im = Image.open(sys.argv[1]).convert("RGB"); w, h = im.size; px = im.load(); bg = px[0, h - 1]
+end = next((y for y in range(h - 1, 0, -4) if any(px[x, y] != bg for x in range(0, w, 3))), 0)
+print("yes" if end < h - 200 else "no")
+PY
+)"
+            [[ "$done_yet" == "yes" ]] && break
+        done
+        height=$(( ${#slices[@]} * slice ))
+        rm -f "$outdir"/full-390-part*.png
+        (cd "$outdir" && uv run -q --with pillow python -I - "$outdir/full-390.png" "$height" "${slices[@]}" <<'PY'
+import sys
+from PIL import Image
+path, height, files = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+ims = [Image.open(f).convert("RGB") for f in files]
+w = ims[0].width
+im = Image.new("RGB", (w, sum(i.height for i in ims)))
+y = 0
+for i in ims:
+    im.paste(i, (0, y)); y += i.height
+im = im.crop((0, 0, w, min(im.height, height)))
+h = im.height
 px, bg, end = im.load(), im.getpixel((0, h - 1)), 0
 for y in range(h - 1, 0, -4):
     if any(px[x, y] != bg for x in range(0, w, 3)):
@@ -255,6 +282,7 @@ while top < end:
     part, top = part + 1, top + 1800
 PY
         )
+        rm -f "${slices[@]}"
     else
         echo "note: uv not found, skipped the full-page shots"
     fi

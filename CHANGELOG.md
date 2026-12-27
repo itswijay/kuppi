@@ -2,6 +2,14 @@
 
 What changed and why, newest first.
 
+## 1.1.1 (2026-12-27)
+
+- Allow `<sup>` and `<sub>` so maths and science pages can write powers and indexes
+  properly (2<sup>5</sup>, H<sub>2</sub>O). Found on a prime number page.
+- Full-page phone shots now cover long pages: Chrome stopped at 16000 px, so a long quiz
+  page lost its last questions. The page is now shot in slices and joined.
+- Turn off font ligatures in code, so `<=` and `==` show as typed, not as joined symbols.
+
 ## 1.1.0 (2026-12-27)
 
 - Settings file: `~/.config/kuppi/config` holds each user's settings (`writer`,
