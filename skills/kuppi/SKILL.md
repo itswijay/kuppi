@@ -31,6 +31,32 @@ Files next to this SKILL.md:
 
 `$SKILL` below means this skill's folder (the folder this file is in).
 
+## Settings
+
+Each user's settings live in one plain-text file outside the skill, so updates never
+overwrite them. Read them at the start of every run:
+
+```sh
+$SKILL/kuppi-page.sh config
+```
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `writer` | `auto` | Who writes the Sinhala: `auto` (agy when installed, otherwise you), `agy`, or `agent` |
+| `agy_model` | `gemini-4-hydrogen-high` | The agy model |
+| `output_dir` | `~/sinhala` | Where pages go when they do not belong to the current project |
+| `share_access` | `public` | How shared pages are published: `public` or `password` |
+| `private_terms` | (empty) | Words that must never appear in a shared page, comma separated |
+| `style_notes` | (empty) | Extra writing wishes added to every page, in plain English |
+
+The file is `~/.config/kuppi/config` (`kuppi-page.sh init` creates it with comments). Any
+setting can be overridden for one run with `KUPPI_<KEY>`, for example `KUPPI_WRITER=agent`.
+
+When the user asks for a lasting personal change ("always share with a password", "save
+pages in ~/Documents/kuppi", "keep pages short", "never mention my company"), run `init`
+if the file does not exist, then edit that setting in the file. Do not edit the skill for
+personal preferences.
+
 ## Options
 
 - `/kuppi <topic>`: the explanation, ending with a **Summary** box (always included).
@@ -74,6 +100,8 @@ The topic can be plain words, a URL or a file path.
 - Make it personal when it fits: if you know the user's setup or project (from their
   instructions or the current folder), connect to it with one concrete example. A quick
   local check that proves the example beats a guess. Never put private details in.
+  Write every personal detail you do use (a folder, project or tool name from the user's
+  own setup) as one line in `$D/personal.txt`; the privacy scan in step 8 uses it.
 - Note the commands the user would actually run, adjusted to their setup.
 - Keep the source URLs for the footer.
 
@@ -99,6 +127,9 @@ Sections (h2 each): <list>. Start with an h1 title. Then the summary section (an
 quiz in quiz mode) as the rules above say.
 ```
 
+If the `style_notes` setting is not empty, add it right after the header part as
+`Extra wishes from the reader: <style_notes>`.
+
 **Diagrams.** Never ask for a text-character drawing in `<pre>`: browsers that pick a
 different font break the lines apart, and it cannot hold Sinhala. Where a picture helps,
 write the diagram yourself in the topic part as the exact HTML skeleton from
@@ -120,7 +151,9 @@ that do not fit. Ask for a small table where a comparison helps.
 
 ### 3. Write the Sinhala
 
-Pick the writer. If the user's instructions name one, use it. Otherwise:
+Pick the writer from the `writer` setting: `agy` or `agent` mean exactly that; `auto`
+means agy when it is installed (`command -v agy`), otherwise you. If the setting says
+`agy` but agy is missing or fails twice, write it yourself and say so in the reply.
 
 **agy, when it is installed** (`command -v agy`): the recommended writer. Gemini writes
 the most natural, friendly Sinhala, and it saves your own tokens:
@@ -128,13 +161,12 @@ the most natural, friendly Sinhala, and it saves your own tokens:
 ```sh
 agy -p "Do not use any tools, do not run commands and do not create files. Reply directly with the answer text only.
 
-$(cat "$D/prompt.txt")" --model "${KUPPI_AGY_MODEL:-gemini-4-hydrogen-high}" --mode plan > "$D/body.raw"
+$(cat "$D/prompt.txt")" --model "$($SKILL/kuppi-page.sh config --get agy_model)" --mode plan > "$D/body.raw"
 ```
 
 It takes 1-3 minutes, so tell the user it is running. Empty output with exit 0 means a
 tool was blocked: check the command still starts with the "Do not use any tools" line,
-then retry once. Set
-`KUPPI_AGY_MODEL` to use another agy model.
+then retry once.
 
 **Yourself, when agy is not installed.** Treat `$D/prompt.txt` as your own instructions
 and write the HTML fragment straight into `$D/body.raw` with your file-writing tool, never
@@ -168,9 +200,9 @@ Write `$D/sources.txt`, one source per line as `Label|URL`. Then:
 $SKILL/kuppi-page.sh build "$D/body.raw" "<out.html>" "<page title in English>" "$D/sources.txt"
 ```
 
-Output path: the folder the user's instructions name; otherwise the current project
-folder if the explanation belongs to it; otherwise `~/sinhala/<slug>.html` (lowercase,
-hyphens). Do not overwrite an existing file without asking; add `-2` instead.
+Output path: the current project folder if the explanation belongs to that project;
+otherwise `<output_dir>/<slug>.html` (`kuppi-page.sh config --get output_dir`; slug in
+lowercase with hyphens). Do not overwrite an existing file without asking; add `-2` instead.
 
 ### 6. Look at it
 
@@ -207,20 +239,21 @@ Then open the page: `xdg-open "<out.html>"` on Linux, `open "<out.html>"` on mac
 A shared page is public to anyone who gets the link, so check it first:
 
 ```sh
-$SKILL/kuppi-page.sh scan "<out.html>"
+$SKILL/kuppi-page.sh scan "<out.html>" --terms-file "$D/personal.txt"
 ```
 
 It flags home folder paths, the username, the computer's name, email addresses, private
-IP addresses, things that look like keys, and any words in `KUPPI_PRIVATE_TERMS`
-(comma separated, set by the user). Also re-read the facts you put in the prompt for
-anything about the user's own setup, projects or notes. Remove what does not belong
-(rebuild the page with a corrected prompt), or ask the user if it is unclear.
+IP addresses and things that look like keys, plus the user's `private_terms` setting and
+every line in `$D/personal.txt` (the personal details you noted in step 1). Also add as
+extra arguments any private topics the user's own instructions mention. Remove what does
+not belong (rebuild the page with a corrected prompt), or ask the user if it is unclear.
 
 Then publish:
 
 - If a publishing skill is available (for example **here-now**), load it and follow its
-  instructions to publish the page as a single-file site. Public link by default; use a
-  password or invite-only access when the user asks for it. Without a here.now account the
+  instructions to publish the page as a single-file site. Use the `share_access` setting
+  (`public` or `password`) unless the user asks for something else this time, such as
+  invite-only access. Without a here.now account the
   link expires after 24 hours; say so, and mention that signing in makes it permanent.
 - If no publishing tool is available, say so and tell the user the HTML file works on its
   own: they can send the file itself, and it opens on any phone or computer with a Sinhala
@@ -251,6 +284,6 @@ change the right file, not just the one page:
 - Look and layout: `template.html` (test 1366 and 390 wide, and 12px and 20px root font).
 - Steps and checks: this file or `kuppi-page.sh`.
 
-Changes that only suit one person (their folders, their browser, their writer) belong in
-that person's own agent instructions, not here. If this skill is a git clone the user
+Changes that only suit one person (their folders, their writer, their style) belong in
+their settings file (see "Settings"), not here. If this skill is a git clone the user
 owns, add a line to its `CHANGELOG.md` saying what changed and why, and offer to commit.

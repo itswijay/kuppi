@@ -102,8 +102,8 @@ Your agent replies in English, because most terminals cannot show Sinhala proper
 
 **Recommended: install agy (the Antigravity CLI).** When agy is installed, Gemini writes
 the Sinhala, and it gives the most natural, warm and relatable Sinhala: it reads like a
-friend talking, not like a translation. It also saves your main agent's tokens. Set
-`KUPPI_AGY_MODEL` to choose the model.
+friend talking, not like a translation. It also saves your main agent's tokens. The
+`agy_model` setting chooses the model.
 
 Without agy, your own agent writes the Sinhala. That works, but it usually sounds a bit
 more formal and less natural.
@@ -122,9 +122,10 @@ npx skills add heredotnow/skill
 ```
 
 Pages are never published unless you ask. Before publishing, `kuppi-page.sh scan` checks
-the page for personal details (home folder paths, your username, emails, keys, and any
-words you list in `KUPPI_PRIVATE_TERMS`). Links are public by default; ask for a password
-or invite-only access if you want. Without a here.now account a link lasts 24 hours.
+the page for personal details: home folder paths, your username, emails and keys, any
+personal details the agent used while writing, and the words in your `private_terms`
+setting. Links follow your `share_access` setting (public by default); you can also ask
+for a password or invite-only access for one page. Without a here.now account a link lasts 24 hours.
 
 No publishing skill? The HTML file works on its own, so you can just send the file.
 
@@ -140,11 +141,36 @@ No publishing skill? The HTML file works on its own, so you can just send the fi
 7. Only with `share`: `kuppi-page.sh scan` checks for personal details, then the page is
    published.
 
+## Settings
+
+Your personal settings live in one file, `~/.config/kuppi/config`, outside the skill, so
+updating kuppi never overwrites them. You do not need it: everything has a default.
+
+```sh
+~/.agents/skills/kuppi/kuppi-page.sh init     # create the file, with comments
+~/.agents/skills/kuppi/kuppi-page.sh config   # show the settings in use
+```
+
+(The path depends on where your agent keeps skills.)
+
+```ini
+writer        = auto        # auto (agy when installed), agy, or agent
+agy_model     = gemini-4-hydrogen-high
+output_dir    = ~/sinhala
+share_access  = public      # public or password
+private_terms = My Company, secret-project
+style_notes   = Keep pages short. Use cricket examples where they fit.
+```
+
+Or just tell your agent: "always share with a password", "save pages in
+~/Documents/kuppi", "never mention my company". It updates the file for you. Any setting
+can also be set for one run with `KUPPI_<KEY>`, for example `KUPPI_WRITER=agent`.
+
 ## Make it yours
 
-Everything is plain text. Change the tone in `prompt-header.md`, the colours and layout
-in `template.html`, the quiz style in `prompt-quiz.md`. Or just tell your agent what you
-want different ("shorter pages", "more examples") and it will edit the skill.
+Settings cover personal wishes. To change kuppi itself, everything is plain text: the
+tone in `prompt-header.md`, the colours and layout in `template.html`, the quiz style in
+`prompt-quiz.md`.
 
 ## License
 

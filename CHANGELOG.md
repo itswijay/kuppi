@@ -4,13 +4,17 @@ What changed and why, newest first.
 
 ## 1.1.0 (2026-12-27)
 
+- Settings file: `~/.config/kuppi/config` holds each user's settings (`writer`,
+  `agy_model`, `output_dir`, `share_access`, `private_terms`, `style_notes`), outside the
+  skill so updates never overwrite them. `kuppi-page.sh init` creates it, `kuppi-page.sh
+  config` shows what is in use, and `KUPPI_<KEY>` overrides a setting for one run. This
+  replaces the `KUPPI_AGY_MODEL` and `KUPPI_PRIVATE_TERMS` variables (still honoured).
 - Share option: `/kuppi share <topic>` (or "share it" after a page) publishes the page to a
   link, using a publishing skill such as here-now when one is available. Never automatic.
 - New `kuppi-page.sh scan`: a privacy check that runs before every publish, because pages
   can mention the user's own setup. It checks home paths, username, computer name,
-  emails, private IPs and key-like strings, plus the personal details the agent noted in
-  `personal.txt` while writing and private topics from the user's own instructions. No
-  setup needed; `KUPPI_PRIVATE_TERMS` is optional.
+  emails, private IPs and key-like strings, plus the `private_terms` setting and the
+  personal details the agent noted in `personal.txt` while writing.
 
 ## 1.0.1 (2026-12-27)
 

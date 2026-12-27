@@ -14,6 +14,54 @@ HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
 die() { echo "error: $*" >&2; exit 1; }
 
+CONFIG_FILE="${KUPPI_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/kuppi/config}"
+
+# Prints the settings in use as key<TAB>value<TAB>source, or one value with --get.
+read_config() {
+    python3 -I - "$CONFIG_FILE" "$@" <<'PY'
+import os, sys
+path, args = sys.argv[1], sys.argv[2:]
+defaults = {
+    "writer": "auto",
+    "agy_model": "gemini-4-hydrogen-high",
+    "output_dir": "~/sinhala",
+    "share_access": "public",
+    "private_terms": "",
+    "style_notes": "",
+}
+values = {k: (v, "default") for k, v in defaults.items()}
+unknown = []
+if os.path.isfile(path):
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.split(" #", 1)[0].strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            unknown.append(f"line {n}: no '='")
+            continue
+        k, v = (x.strip() for x in line.split("=", 1))
+        if k in defaults:
+            values[k] = (v, "file")
+        else:
+            unknown.append(f"line {n}: unknown setting '{k}'")
+for k in defaults:
+    env = os.environ.get("KUPPI_" + k.upper())
+    if env is not None:
+        values[k] = (env, "env KUPPI_" + k.upper())
+if args[:1] == ["--get"]:
+    k = args[1] if len(args) > 1 else ""
+    if k not in defaults:
+        sys.exit(f"unknown setting: {k}")
+    print(os.path.expanduser(values[k][0]) if k == "output_dir" else values[k][0])
+    sys.exit(0)
+print(f"settings file: {path}" + ("" if os.path.isfile(path) else " (not created; all defaults)"))
+for k, (v, src) in values.items():
+    print(f"{k}\t{v or '(empty)'}\t{src}")
+for u in unknown:
+    print("warning: " + u)
+PY
+}
+
 cmd="${1:-}"; shift || true
 
 case "$cmd" in
@@ -223,7 +271,7 @@ scan)
             shift 2
         else terms+=("$1"); shift; fi
     done
-    IFS=, read -r -a envterms <<< "${KUPPI_PRIVATE_TERMS:-}"
+    IFS=, read -r -a envterms <<< "$(read_config --get private_terms)"
     email="$(git config user.email 2>/dev/null || true)"
     python3 -I - "$page" "$HOME" "${USER:-$(id -un)}" "$(hostname 2>/dev/null || true)" "$email" \
         "${terms[@]}" "${envterms[@]}" <<'PY'
@@ -257,8 +305,41 @@ print("ok: nothing personal found" if not found else "check failed: remove these
 sys.exit(1 if found else 0)
 PY
     ;;
+config)
+    if [[ "${1:-}" == "--get" ]]; then read_config --get "${2:-}"
+    else read_config | { IFS= read -r first; echo "$first"; column -t -s $'\t'; }; fi
+    ;;
+init)
+    if [[ -e "$CONFIG_FILE" ]]; then echo "already exists: $CONFIG_FILE (not changed)"; exit 0; fi
+    mkdir -p "$(dirname "$CONFIG_FILE")"
+    cat > "$CONFIG_FILE" <<'EOF'
+# kuppi settings. Every line is optional: delete or comment out a line to use the default.
+# Override any setting for one run with KUPPI_<KEY>, for example KUPPI_WRITER=agent.
+
+# Who writes the Sinhala: auto (agy when installed, otherwise the agent), agy, or agent.
+writer = auto
+
+# The agy model to use when agy writes.
+agy_model = gemini-4-hydrogen-high
+
+# Where pages are saved when they do not belong to the current project.
+output_dir = ~/sinhala
+
+# How shared pages are published: public or password.
+share_access = public
+
+# Words that must never appear in a shared page, comma separated
+# (for example your name, your company, private folder or project names).
+private_terms =
+
+# Extra writing wishes added to every page, in plain English
+# (for example: Keep pages short. Use cricket examples where they fit.)
+style_notes =
+EOF
+    echo "created: $CONFIG_FILE"
+    ;;
 *)
-    sed -n '2,8p' "${BASH_SOURCE[0]}"
+    sed -n '2,16p' "${BASH_SOURCE[0]}"
     exit 2
     ;;
 esac
